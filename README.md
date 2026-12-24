@@ -19,6 +19,19 @@ Claude Code 2.1.340 以降で:
 
 起動し直すと使えます。
 
+## 更新
+
+自動で更新するには、`/plugin` の **Marketplaces** で `birds-view` を選び、自動更新（auto-update）をオンにします。最初はオフです。
+
+手動なら、ターミナルで:
+
+```
+claude plugin marketplace update birds-view
+claude plugin update birds-view@birds-view
+```
+
+どちらも、起動し直すと新しい版になります。
+
 ## 使い方
 
 - `/bv` で開け閉め。デスクトップと全画面のターミナルでは自動で開きます。
