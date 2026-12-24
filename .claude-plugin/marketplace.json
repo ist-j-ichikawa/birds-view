@@ -1,0 +1,13 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "birds-view",
+  "description": "Bird's view, a thin summary pane beside the Claude Code chat",
+  "owner": { "name": "j-ichikawa" },
+  "plugins": [
+    {
+      "name": "birds-view",
+      "description": "A thin pane beside the chat: where the session stands, what waits on you, its goal, the next step and what was decided.",
+      "source": "./birds-view"
+    }
+  ]
+}

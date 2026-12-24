@@ -1,0 +1,7 @@
+{
+  // Claude Code writes .claude-plugin/types/ when it loads the mod from this folder; it is not in git.
+  // Its claude-code-mcp types are left out: they list this machine's MCP servers, which the mod never calls, and a long
+  // list makes tsc fail.
+  "extends": "./.claude-plugin/types/tsconfig.json",
+  "compilerOptions": { "types": ["claude-code", "claude-code-tools"] }
+}
