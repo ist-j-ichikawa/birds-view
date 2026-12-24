@@ -28,6 +28,9 @@ export const seatOf = (placement: string): Kit['seat'] => (placement === 'widget
 
 const NAME = "Bird's view"
 
+/** What a pane with no board says. */
+const NO_BOARD = 'no summary yet'
+
 /** The rows the sections need to scroll alone: under these, below a header, the whole tree scrolls. */
 const SECTION_ROWS = 3
 
@@ -132,7 +135,7 @@ export const paneView = ({ ui, surface, seat, columns, rows: bodyRows }: Kit, v:
         {glyph}
         <Box flexGrow={1} flexShrink={1}>
           <Text wrap="truncate-end" dimColor={lead === undefined}>
-            {lead ? `${emojiOf(lead.key)} ${lead.text}` : 'no summary yet'}
+            {lead ? `${emojiOf(lead.key)} ${lead.text}` : NO_BOARD}
           </Text>
         </Box>
         {(wait?.isYours || asks > 0) && (
@@ -217,6 +220,9 @@ export const paneView = ({ ui, surface, seat, columns, rows: bodyRows }: Kit, v:
       )}
     </Box>
   )
+  // The way out of an empty pane is named only where a press would work and nothing is on its way: a session with no
+  // name yet has had no turn to summarize.
+  const hint = status.kind !== 'empty' ? null : v.pending || v.title === '' ? NO_BOARD : `${NO_BOARD} — press refresh`
   const proposal = v.board?.name && v.board.name !== v.title ? v.board.name : undefined
   // On a terminal's dock the sections alone scroll: the header stays on the first rows, as the
   // Box that scrolls takes what it leaves. The engine asks that it be shorter than the body, so one too short for
@@ -265,8 +271,13 @@ export const paneView = ({ ui, surface, seat, columns, rows: bodyRows }: Kit, v:
         )}
       </Box>
       {/* The terminal's cell of air on the right is this Box's own padding: the scrollbar shows there on hover. */}
-      {(isSplit || rows.length > 0) && (
+      {(isSplit || rows.length > 0 || hint !== null) && (
         <Box flexDirection="column" gap={1} paddingX={air} overflowY={isSplit ? 'scroll' : undefined}>
+          {hint !== null && (
+            <Box paddingLeft={indent}>
+              <Text dimColor>{hint}</Text>
+            </Box>
+          )}
           {ordered.map(s => {
             const isFocus = FOCUS.includes(s.key)
             // The parser caps too; this holds the glance for any board the View is handed.
