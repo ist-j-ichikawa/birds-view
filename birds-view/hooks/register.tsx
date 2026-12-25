@@ -6,7 +6,7 @@ import type { Board, Cache, Kept, Saved, View } from '../types'
 import { usdOf } from './cost'
 import { cacheOf, hostOf, shellOf } from './host'
 import { statusOf } from './status'
-import { ago, boardText, buildPrompt, isAwayClock, readAnswer, readSaved } from './summary'
+import { ago, boardText, buildPrompt, isAwayClock, readAnswer, readSaved, standInName } from './summary'
 import { PANE_COLUMNS, paneView, seatOf } from './view'
 
 const EMPTY: View = { board: null, run: 'idle', behind: 0, cache: { state: 'unknown' }, title: '', sessionId: '', spent: 0, pending: false }
@@ -266,7 +266,9 @@ const summarize = async ($: EngineInterface, isAuto: boolean): Promise<void> => 
     // Dropped while reading: nothing more of this run may land.
     if (!(await land($, t, now => ({ ...now, run: 'running' })))) return
     const model = await host.model()
-    const r = await host.fork(buildPrompt(v.board ?? undefined, v.title), cut.signal)
+    // Handed back as the session's name, a stand-in stays from one summary to the next until the work drifts from it.
+    const standIn = standInName(v.board, v.title)
+    const r = await host.fork(buildPrompt(v.board ?? undefined, v.title || standIn || ''), cut.signal)
     usd = r.usage ? usdOf(r.usage, model, v.cache.ttl) : 0
     if (gen !== generation) return
     if ('reason' in r) {
@@ -282,6 +284,7 @@ const summarize = async ($: EngineInterface, isAuto: boolean): Promise<void> => 
       return
     }
     const board: Board = { ...answer, at: Date.now() }
+    if (board.name === undefined && standIn !== undefined) board.name = standIn
     // Turns that ended while this ran are still not in it.
     // The board and the end of the run in one write, so the pane redraws once for both.
     isIdle = await land($, t, now => ({ ...now, board, behind: Math.max(0, now.behind - v.behind), run: 'idle', spent: now.spent + usd }))
@@ -349,15 +352,18 @@ const open = async ($: EngineInterface) => {
 
 /**
  * Opens the pane unasked, once per load, and only where it would be a sidebar; never in a session the person shut it
- * in. Found shut, the flag is dated again, so it ages out only for a session unused for 8 days.
+ * in. In the cloud only in one they opened it in: a project there shows several sessions side by side, each with a pane
+ * of its own. The choice found is dated again, so it ages out only for a session unused for 8 days.
  */
 const autoOpen = async ($: EngineInterface) => {
   if (hasAutoOpened) return
   hasAutoOpened = true
   const host = hostOf($)
   const id = await host.sessionId()
-  if (await host.isClosed(id)) await host.setClosed(id, true)
-  else await open($)
+  if (await host.isClosed(id)) return host.setClosed(id, true)
+  const isOpened = await host.isOpened(id)
+  if (isOpened) await host.setClosed(id, false)
+  if (isOpened || !(await host.isCloud())) await open($)
 }
 
 const toggle = async ($: EngineInterface) => {

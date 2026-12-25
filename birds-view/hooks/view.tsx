@@ -7,7 +7,7 @@ import { capped, emojiOf, FOCUS, labelOf, SECTIONS, WAITING, WIDGET_LEAD } from 
 import type { SectionKey } from './sections'
 import type { Status } from './status'
 import { isColdAt, statusOf, waitOf } from './status'
-import { ago, clock, isAwayClock, stamp } from './summary'
+import { ago, clock, isAwayClock, standInName, stamp } from './summary'
 
 export type Ui = Pick<ElementTable<'terminal' | 'desktop' | 'vscode'>, 'Box' | 'Text' | 'Button'>
 
@@ -163,7 +163,8 @@ export const paneView = ({ ui, surface, seat, columns, rows: bodyRows }: Kit, v:
   const isAway = isAwayClock()
   const at = v.board ? (isAway ? ago : clock)(v.board.at, now) : ''
   const refresh = isRunning ? 'summarizing…' : 'refresh'
-  const name = `${v.board?.emoji ? `${v.board.emoji} ` : ''}${v.title || id || NAME}`
+  const standIn = standInName(v.board, v.title)
+  const name = `${v.board?.emoji ? `${v.board.emoji} ` : ''}${v.title || standIn || id || NAME}`
 
   // The header in groups: the glyph, the name, the time, the actions. Wide, one line while the rest fits whole
   // beside NAME_MIN of the name, `behind` going first (the glyph still says so); past that, the actions drop to a
@@ -224,7 +225,7 @@ export const paneView = ({ ui, surface, seat, columns, rows: bodyRows }: Kit, v:
   // The way out of an empty pane is named only where a press would work and nothing is on its way: a session with no
   // name yet has had no turn to summarize.
   const hint = status.kind !== 'empty' ? null : v.pending || v.title === '' ? NO_BOARD : `${NO_BOARD} — press refresh`
-  const proposal = v.board?.name && v.board.name !== v.title ? v.board.name : undefined
+  const proposal = v.board?.name && v.board.name !== v.title && standIn === undefined ? v.board.name : undefined
   // On a terminal's dock the sections alone scroll: the header stays on the first rows, as the
   // Box that scrolls takes what it leaves. The engine asks that it be shorter than the body, so one too short for
   // SECTION_ROWS besides scrolls whole. Inline the frame fits the tree, and other surfaces scroll the whole tree.
@@ -245,7 +246,7 @@ export const paneView = ({ ui, surface, seat, columns, rows: bodyRows }: Kit, v:
         <Box flexDirection="row" gap={GAP}>
           {glyph && <Box flexShrink={0}>{glyph}</Box>}
           <Box flexShrink={1}>
-            <Text wrap="truncate-end" dimColor={v.title === ''}>
+            <Text wrap="truncate-end" dimColor={v.title === '' && standIn === undefined}>
               {name}
             </Text>
           </Box>

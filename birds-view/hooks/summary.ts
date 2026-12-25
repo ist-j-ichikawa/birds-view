@@ -173,6 +173,12 @@ const hhmm = (at: number) => {
  */
 export const isAwayClock = () => /^(Etc\/)?(UTC|UCT|GMT|Universal|Zulu)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC')
 
+/**
+ * The summary's own name for a session in the cloud whose name bv cannot read: an app there may show a name of its own
+ * that never reaches the transcript. It heads the pane in place of the id, and is not offered as a rename.
+ */
+export const standInName = (board: Board | null, title: string) => (title === '' && isAwayClock() ? board?.name : undefined)
+
 /** `just now`, `5m ago`, `3h ago`, `2d ago`. */
 export const ago = (at: number, now: number) => {
   const minutes = Math.max(0, Math.floor((now - at) / 60_000))

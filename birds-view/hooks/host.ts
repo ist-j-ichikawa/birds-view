@@ -15,6 +15,8 @@ const KEEP_MS = 8 * 24 * 60 * 60 * 1000
 // The person's choice to keep the pane shut, one key per session, so a new session opens it again. Dated, so it ages
 // out with the boards.
 const CLOSED_KEY = 'closed:'
+// Their choice to have it open, kept the same way: a session in the cloud opens it unasked only after that.
+const OPENED_KEY = 'opened:'
 const SHORT_TAIL = 64 * 1024
 const LONG_TAIL = 256 * 1024
 // Read each minute and at each turn's end while a command runs, so an end written between two reads is within it.
@@ -115,7 +117,12 @@ export type Host = {
   prune: () => Promise<void>
   /** Whether the person shut the pane in this session; never for the '' id. */
   isClosed: (sessionId: string) => Promise<boolean>
+  /** Whether the person last chose to have it open in this session; never for the '' id. */
+  isOpened: (sessionId: string) => Promise<boolean>
+  /** Keeps the person's choice, dated now, in place of the one before. */
   setClosed: (sessionId: string, isClosed: boolean) => Promise<void>
+  /** Whether this session runs in the cloud, as its environment says. */
+  isCloud: () => Promise<boolean>
   /** One line for the person, `undefined` to take it back: see the member for where it goes. */
   bar: (text: string | undefined) => Promise<void>
   every: (ms: number, fn: () => void) => Promise<void>
@@ -185,7 +192,7 @@ export function hostOf($: EngineInterface): Host {
       if (!Array.isArray(keys)) return
       const now = Date.now()
       for (const key of keys) {
-        if (typeof key !== 'string' || ![BOARD_KEY, CLOSED_KEY].some(prefix => key.startsWith(prefix))) continue
+        if (typeof key !== 'string' || ![BOARD_KEY, CLOSED_KEY, OPENED_KEY].some(prefix => key.startsWith(prefix))) continue
         const value = await safe(() => $.store.get(key))
         const at = isRecord(value) ? value.at : undefined
         if (typeof at === 'number' && now - at > KEEP_MS) await safe(() => $.store.delete(key))
@@ -194,9 +201,16 @@ export function hostOf($: EngineInterface): Host {
 
     isClosed: async id => id !== '' && isRecord(await safe(() => $.store.get(CLOSED_KEY + id))),
 
+    isOpened: async id => id !== '' && isRecord(await safe(() => $.store.get(OPENED_KEY + id))),
+
     setClosed: async (id, isClosed) => {
-      if (id !== '') await safe(() => (isClosed ? $.store.set(CLOSED_KEY + id, { at: Date.now() }) : $.store.delete(CLOSED_KEY + id)))
+      if (id === '') return
+      const [chosen, other] = isClosed ? [CLOSED_KEY, OPENED_KEY] : [OPENED_KEY, CLOSED_KEY]
+      await safe(() => $.store.delete(other + id))
+      await safe(() => $.store.set(chosen + id, { at: Date.now() }))
     },
+
+    isCloud: async () => textOf(await safe(() => $.env.get('CLAUDE_CODE_REMOTE'))) === 'true',
 
     // The bar is the terminal's (a session under the REPL lists `terminal`). With no terminal there is no
     // bar (ToastOptions.place), so the line is a plain toast, which leaves by itself and has nothing to take
