@@ -1,6 +1,6 @@
 {
   "name": "birds-view",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Bird's view: a very thin pane beside the chat with the session's goal, where it stands, what waits on you, the next step and what was decided, summarized by the session's own model.",
   "author": { "name": "j-ichikawa" },
   "license": "MIT",

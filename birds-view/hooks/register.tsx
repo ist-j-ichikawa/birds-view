@@ -6,7 +6,7 @@ import type { Board, Cache, Kept, Saved, View } from '../types'
 import { usdOf } from './cost'
 import { cacheOf, hostOf, shellOf } from './host'
 import { statusOf } from './status'
-import { boardText, buildPrompt, readAnswer, readSaved } from './summary'
+import { ago, boardText, buildPrompt, isAwayClock, readAnswer, readSaved } from './summary'
 import { PANE_COLUMNS, paneView, seatOf } from './view'
 
 const EMPTY: View = { board: null, run: 'idle', behind: 0, cache: { state: 'unknown' }, title: '', sessionId: '', spent: 0, pending: false }
@@ -171,6 +171,13 @@ const refreshCache = async ($: EngineInterface) => {
   await setCache($, cache)
 
   return cache
+}
+
+/** The board's age moves with nothing written, so each minute it reads otherwise the pane is drawn again. */
+const syncAgo = async ($: EngineInterface) => {
+  const { board } = await read($, view)
+  const now = Date.now()
+  if (board && isAwayClock() && ago(board.at, now) !== ago(board.at, now - 60_000)) await hostOf($).redraw()
 }
 
 const refreshTitle = async ($: EngineInterface) => {
@@ -389,6 +396,7 @@ export const register: Register = on => {
     // Nothing raises an event when the cache simply expires, so look again every minute.
     host.every(60 * 1000, () => {
       refreshCache($).catch(() => undefined)
+      syncAgo($).catch(() => undefined)
       syncAgents($).catch(() => undefined)
       syncShells($).catch(() => undefined)
     })
@@ -400,7 +408,8 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  // /bv arrives under the registered name.
+  // Either name arrives as the registered one: `bv`, or `birds-view` where another command holds /bv.
+  on('command.run', { command: 'bv' }, async $ => toggle($)).catch(() => ({}))
   on('command.run', { command: 'birds-view' }, async $ => toggle($)).catch(() => ({}))
 
   // The person's own /rename: the name is in the line they typed; a bare /rename makes one up.

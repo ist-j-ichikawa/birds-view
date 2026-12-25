@@ -124,6 +124,8 @@ export type Host = {
   /** Whether the pane is drawn now. `columns` is the width the terminal's dock is asked to open at. */
   open: (columns: number) => Promise<boolean>
   close: () => Promise<void>
+  /** Draws the pane again though nothing it reads has moved. */
+  redraw: () => Promise<void>
   isShown: () => Promise<boolean>
   copy: (text: string, surface: RenderSurface) => Promise<{ isCopied: true } | { isCopied: false; reason: string }>
   /** The tasks of the agents running now, as their callers described them; an agent another one started is part of that one's task. */
@@ -134,7 +136,7 @@ export type Host = {
   rename: (name: string) => Promise<string | undefined>
   /** The session's name, which lives only in its transcript: a short tail first, then a longer one. */
   readTitle: () => Promise<string | undefined>
-  /** /birds-view, and /bv where no other command holds it. */
+  /** /bv, with /birds-view as its other name; /birds-view alone where another command holds /bv. */
   registerCommand: () => Promise<void>
 }
 
@@ -280,11 +282,15 @@ export function hostOf($: EngineInterface): Host {
       return pickTitle(await tailOf(LONG_TAIL))
     },
 
+    redraw: async () => {
+      await safe(() => $.ui.invalidate('ui.render'))
+    },
+
     registerCommand: async () => {
-      const withAlias = await safe(() =>
-        $.command.register({ name: 'birds-view', description: DESCRIPTION, immediate: true, aliases: ['bv'] }),
+      const both = await safe(() =>
+        $.command.register({ name: 'bv', description: DESCRIPTION, immediate: true, aliases: ['birds-view'] }),
       )
-      if (!(withAlias instanceof Refused)) return
+      if (!(both instanceof Refused)) return
       // Another command holds /bv: keep /birds-view at least.
       const alone = await safe(() => $.command.register({ name: 'birds-view', description: DESCRIPTION, immediate: true }))
       if (alone instanceof Refused) await safe(() => $.ui.log(`birds-view: couldn't register /birds-view: ${alone.reason}`))

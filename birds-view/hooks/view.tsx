@@ -7,7 +7,7 @@ import { capped, emojiOf, FOCUS, labelOf, SECTIONS, WAITING, WIDGET_LEAD } from 
 import type { SectionKey } from './sections'
 import type { Status } from './status'
 import { isColdAt, statusOf, waitOf } from './status'
-import { clock, stamp } from './summary'
+import { ago, clock, isAwayClock, stamp } from './summary'
 
 export type Ui = Pick<ElementTable<'terminal' | 'desktop' | 'vscode'>, 'Box' | 'Text' | 'Button'>
 
@@ -160,7 +160,8 @@ export const paneView = ({ ui, surface, seat, columns, rows: bodyRows }: Kit, v:
   const isBehind = status.kind === 'behind' && !v.pending
   const isRunning = status.kind === 'running'
   // The board's time stays while a new one is written: the refresh button says that, and the row keeps its place.
-  const at = v.board ? clock(v.board.at, now) : ''
+  const isAway = isAwayClock()
+  const at = v.board ? (isAway ? ago : clock)(v.board.at, now) : ''
   const refresh = isRunning ? 'summarizing…' : 'refresh'
   const name = `${v.board?.emoji ? `${v.board.emoji} ` : ''}${v.title || id || NAME}`
 
@@ -181,7 +182,7 @@ export const paneView = ({ ui, surface, seat, columns, rows: bodyRows }: Kit, v:
   }[form]
   // The layout is settled on the short time, so the widths it breaks at stay; the full date takes its place only where
   // it fits the same layout with the whole name beside it. The name outranks the date.
-  const full = v.board ? stamp(v.board.at) : ''
+  const full = v.board && !isAway ? stamp(v.board.at) : at
   // Under the name, the actions sit side by side while both labels fit whole.
   const isPiled = actionCells > room
   // Beside the actions, where they fit whole and move nothing: `cold`, before Refresh, says a press now costs a whole

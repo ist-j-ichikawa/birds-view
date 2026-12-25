@@ -167,6 +167,21 @@ const hhmm = (at: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+/**
+ * Whether this machine's clock says nothing of the person's: a session in the cloud runs in UTC, wherever they are, and
+ * the engine does not tell their zone. An hour of the day would then be wrong, so the pane says how long ago instead.
+ */
+export const isAwayClock = () => /^(Etc\/)?(UTC|UCT|GMT|Universal|Zulu)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC')
+
+/** `just now`, `5m ago`, `3h ago`, `2d ago`. */
+export const ago = (at: number, now: number) => {
+  const minutes = Math.max(0, Math.floor((now - at) / 60_000))
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes}m ago`
+
+  return minutes < 24 * 60 ? `${Math.floor(minutes / 60)}h ago` : `${Math.floor(minutes / (24 * 60))}d ago`
+}
+
 /** `YYYY-MM-DD 16:52`: the full local date and minute, for a header with room for it. */
 export const stamp = (at: number) => {
   const d = new Date(at)
